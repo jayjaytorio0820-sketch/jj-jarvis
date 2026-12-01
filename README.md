@@ -39,3 +39,12 @@ Taught skills are checked before the built-in commands.
 
 ## Build
 Every push to `main` builds the APK with GitHub Actions and publishes it as a Release.
+
+## Knowledge (answers from your own info)
+Open **Knowledge** in the app to add information by typing, or **Import file** (.txt, .md or .json).
+Format for .txt / .md: one topic per `# Heading`, optional `aliases:` line, then full sentences.
+See `samples/jarvis-knowledge-sample.md`. Then ask: "Hey Jarvis, who is Albert Einstein?", "when was he born?", "tell me more".
+
+## Strict mode
+Switch on the main screen. JARVIS listens only for words it can use (commands, your apps, skills and Knowledge topics),
+which is much more accurate. Turn it off for free-form searches and when training the wake word.

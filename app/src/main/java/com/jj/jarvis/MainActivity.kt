@@ -23,6 +23,8 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.Switch
+import android.widget.Toast
 import android.widget.TextView
 
 class MainActivity : Activity() {
@@ -77,6 +79,39 @@ class MainActivity : Activity() {
         }, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
         ).apply { topMargin = 16.dp() })
+        root.addView(button("Knowledge — add info JARVIS can answer") {
+            startActivity(Intent(this, KnowledgeActivity::class.java))
+        }, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = 10.dp() })
+
+        // Strict mode switch
+        val strictBox = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = rounded(card, 14)
+            setPadding(16.dp(), 12.dp(), 16.dp(), 12.dp())
+        }
+        val strictSwitch = Switch(this).apply {
+            text = "Strict mode (better accuracy)"
+            textSize = 17f
+            setTextColor(ink)
+            isChecked = SkillStore.strict(this@MainActivity)
+            setOnCheckedChangeListener { _, on ->
+                SkillStore.setStrict(this@MainActivity, on)
+                JarvisService.instance?.reload()
+                Toast.makeText(this@MainActivity, if (on) "Strict mode ON" else "Free mode ON", Toast.LENGTH_SHORT).show()
+            }
+        }
+        strictBox.addView(strictSwitch)
+        strictBox.addView(text(
+            "ON: listens only for commands, your app names, your skills and your Knowledge topics — much more accurate. " +
+                "OFF: understands any English (needed for free searches like \"search YouTube for anything\"). " +
+                "Train your wake word with Strict mode OFF.",
+            13f, mut, false
+        ))
+        root.addView(strictBox, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = 10.dp() })
 
         // typed commands
         root.addView(header("Type a command"))
@@ -115,7 +150,8 @@ class MainActivity : Activity() {
                 "\"Hey Jarvis, next song\" · \"pause\" · \"flashlight on\"\n" +
                 "\"Hey Jarvis, what time is it\" · \"battery\"\n" +
                 "\"Hey Jarvis, open Wi-Fi settings\" · \"stop listening\"\n" +
-                "+ anything you teach it in Teach JARVIS",
+                "\"Hey Jarvis, who is Albert Einstein?\" · \"tell me more\"\n" +
+                "+ anything you teach it in Teach JARVIS or Knowledge",
             15f, ink, false
         ).apply { setLineSpacing(0f, 1.35f) })
 

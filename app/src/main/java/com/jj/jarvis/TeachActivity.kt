@@ -246,6 +246,7 @@ class TeachActivity : Activity() {
         if (s.name.isBlank()) s.name = s.triggers.first().replaceFirstChar { it.uppercase() }
         stopRecording()
         SkillStore.upsert(this, s)
+        if (SkillStore.strict(this)) JarvisService.instance?.reload()
         toast("JARVIS learned \"${s.name}\".")
         editing = null
         render()
@@ -295,6 +296,7 @@ class TeachActivity : Activity() {
             toast("Heard: \"$heard\"")
             if (recordCount >= 3) {
                 stopRecording()
+                if (SkillStore.strict(this)) JarvisService.instance?.reload()
                 toast("Wake word trained to your voice.")
             } else {
                 main.removeCallbacks(recordTimeout)

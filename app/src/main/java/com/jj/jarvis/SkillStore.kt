@@ -129,6 +129,12 @@ object SkillStore {
         return if (bestScore >= 0.8) best else null
     }
 
+    // ----- strict mode -----
+
+    fun strict(ctx: Context): Boolean = prefs(ctx).getBoolean("strict", false)
+
+    fun setStrict(ctx: Context, on: Boolean) = prefs(ctx).edit().putBoolean("strict", on).apply()
+
     // ----- wake word -----
 
     val DEFAULT_WAKE = listOf("jarvis", "jervis", "travis", "jarvi")

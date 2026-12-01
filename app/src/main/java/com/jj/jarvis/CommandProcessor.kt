@@ -160,16 +160,45 @@ class CommandProcessor(
 
         has(t, "settings") || has(t, "wifi", "bluetooth") -> settings(t)
 
+        t in setOf("tell me more", "more", "continue", "go on", "keep going") || has(t, "tell me more") -> more()
+        Regex("^(who|what|whats|what's|when|where|why|how|which|tell me|explain|define|describe|do you know)\\b").containsMatchIn(t) ->
+            knowledge(t, true)
+
         Regex("^(open|launch|start|run|go to|show me|show)\\s+(.+)$").matches(t) -> {
             val name = Regex("^(open|launch|start|run|go to|show me|show)\\s+(.+)$").find(t)!!.groupValues[2]
             openApp(name)
         }
         has(t, "search for", "google", "look up", "search") -> webSearch(t)
-        else -> {
+        else -> if (knowledge(t, false)) true else {
             SkillStore.addUnknown(ctx, t)
             speak("I don't know that yet. You can teach me in Teach JARVIS.")
             false
         }
+    }
+
+    // ---------- knowledge ----------
+
+    private fun knowledge(t: String, isQuestion: Boolean): Boolean {
+        val answer = KnowledgeStore.ask(ctx, t)
+        if (answer != null && answer.isNotEmpty()) {
+            speak(answer.joinToString(" "))
+            return true
+        }
+        if (isQuestion) {
+            SkillStore.addUnknown(ctx, t)
+            speak("I don't have that in my knowledge yet. You can add it in Knowledge.")
+        }
+        return false
+    }
+
+    private fun more(): Boolean {
+        val next = KnowledgeStore.more()
+        when {
+            next == null -> speak("Ask me about something first.")
+            next.isEmpty() -> speak("That's everything I know about ${KnowledgeStore.last?.title ?: "that"}.")
+            else -> speak(next.joinToString(" "))
+        }
+        return true
     }
 
     // ---------- taught skills ----------

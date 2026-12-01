@@ -30,6 +30,7 @@ class JarvisService : Service(), RecognitionListener {
 
     companion object {
         @Volatile var running = false
+        @Volatile var instance: JarvisService? = null
         const val ACTION_STOP = "com.jj.jarvis.STOP"
         private const val CHANNEL = "jarvis"
         private const val NOTIF_ID = 7
@@ -45,6 +46,7 @@ class JarvisService : Service(), RecognitionListener {
     private var wakeLock: PowerManager.WakeLock? = null
     private var tone: ToneGenerator? = null
     private var awaiting = false
+    private var announced = false
     private var beeped = false
 
     private val commandTimeout = Runnable {
@@ -63,6 +65,7 @@ class JarvisService : Service(), RecognitionListener {
     override fun onCreate() {
         super.onCreate()
         running = true
+        instance = this
         createChannel()
         startFg("Starting up…")
 
@@ -110,21 +113,30 @@ class JarvisService : Service(), RecognitionListener {
     private fun startListening() {
         val m = model ?: return
         try {
-            val rec = Recognizer(m, 16000.0f)
+            val strict = SkillStore.strict(this)
+            val rec = if (strict) Recognizer(m, 16000.0f, Vocabulary.grammar(this)) else Recognizer(m, 16000.0f)
             speech = SpeechService(rec, 16000.0f).also { it.startListening(this) }
-            JarvisLog.add("Online. Say \"Hey Jarvis\".")
+            JarvisLog.add(
+                if (strict) "Online (Strict mode: ${Vocabulary.count(this)} known words). Say \"Hey Jarvis\"."
+                else "Online (Free mode). Say \"Hey Jarvis\"."
+            )
             updateNotif(IDLE_TEXT)
-            speaker.say("JARVIS online.")
+            if (!announced) { announced = true; speaker.say("JARVIS online.") }
         } catch (e: Exception) {
             JarvisLog.add("Microphone error: ${e.message}")
             updateNotif("Microphone unavailable")
         }
     }
 
+    /** Rebuilds the listener, e.g. after switching Strict mode or learning new words. */
+    fun reload() {
+        main.post { if (model != null) restartListening() }
+    }
+
     private fun restartListening() {
         try { speech?.stop(); speech?.shutdown() } catch (_: Exception) {}
         speech = null
-        main.postDelayed({ if (running) startListening() }, 2000)
+        main.postDelayed({ if (running) startListening() }, 1200)
     }
 
     private fun text(json: String?, key: String): String =
@@ -204,6 +216,7 @@ class JarvisService : Service(), RecognitionListener {
 
     override fun onDestroy() {
         running = false
+        instance = null
         main.removeCallbacksAndMessages(null)
         try { speech?.stop(); speech?.shutdown() } catch (_: Exception) {}
         speech = null
