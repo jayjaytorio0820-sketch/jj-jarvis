@@ -28,6 +28,8 @@ data class Skill(
 /** Live hook used while recording trigger phrases: the listener sends what it heard here instead of running it. */
 object TrainingBus {
     @Volatile var capture: ((String) -> Unit)? = null
+    /** true = send exactly what was heard (used when training the wake word). */
+    @Volatile var raw: Boolean = false
 }
 
 fun textSimilarity(a: String, b: String): Double {
@@ -125,6 +127,59 @@ object SkillStore {
             if (score > bestScore) { bestScore = score; best = sk }
         }
         return if (bestScore >= 0.8) best else null
+    }
+
+    // ----- wake word -----
+
+    val DEFAULT_WAKE = listOf("jarvis", "jervis", "travis", "jarvi")
+
+    fun wakePhrases(ctx: Context): MutableList<String> = try {
+        val saved = strings(JSONArray(prefs(ctx).getString("wake", "[]")))
+        (saved + DEFAULT_WAKE).distinct().toMutableList()
+    } catch (_: Exception) { DEFAULT_WAKE.toMutableList() }
+
+    fun trainedWake(ctx: Context): MutableList<String> = try {
+        strings(JSONArray(prefs(ctx).getString("wake", "[]")))
+    } catch (_: Exception) { mutableListOf() }
+
+    fun addWake(ctx: Context, phrase: String) {
+        val p = key(phrase)
+        if (p.length < 4) return
+        val list = trainedWake(ctx)
+        if (p !in list) list.add(p)
+        prefs(ctx).edit().putString("wake", JSONArray(list).toString()).apply()
+    }
+
+    fun removeWake(ctx: Context, phrase: String) {
+        val list = trainedWake(ctx)
+        list.remove(phrase)
+        prefs(ctx).edit().putString("wake", JSONArray(list).toString()).apply()
+    }
+
+    /**
+     * If the heard text contains a wake phrase, returns what came after it ("" if nothing).
+     * Returns null when no wake phrase was heard.
+     */
+    fun afterWake(ctx: Context, heard: String): String? {
+        val words = heard.lowercase(Locale.US).replace(Regex("[^a-z0-9' ]"), " ").split(" ").filter { it.isNotBlank() }
+        if (words.isEmpty()) return null
+        var bestEnd = -1
+        var bestScore = 0.0
+        for (phrase in wakePhrases(ctx)) {
+            val pw = phrase.split(" ").filter { it.isNotBlank() }
+            if (pw.isEmpty() || pw.size > words.size) continue
+            val target = pw.joinToString(" ")
+            for (start in 0..(words.size - pw.size)) {
+                val window = words.subList(start, start + pw.size).joinToString(" ")
+                val score = if (window == target) 1.0 else textSimilarity(window, target)
+                if (score > bestScore || (score == bestScore && start + pw.size > bestEnd)) {
+                    bestScore = score
+                    bestEnd = start + pw.size
+                }
+            }
+        }
+        if (bestScore < 0.78 || bestEnd < 0) return null
+        return words.drop(bestEnd).joinToString(" ").trim()
     }
 
     // ----- commands JARVIS didn't understand -----

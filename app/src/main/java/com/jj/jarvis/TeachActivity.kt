@@ -38,6 +38,7 @@ class TeachActivity : Activity() {
     private var nameInput: EditText? = null
     private var recordCount = 0
     private var recording = false
+    private var wakeMode = false
     private var speaker: Speaker? = null
     private var processor: CommandProcessor? = null
 
@@ -93,7 +94,25 @@ class TeachActivity : Activity() {
     private fun renderList() {
         root.addView(title("Teach JARVIS"))
         root.addView(text("Make your own commands and routines. JARVIS checks what you taught it first, before its built-in commands.", 15f, mut))
-        root.addView(button("+  New skill") { editing = Skill.blank(); render() }, full(14))
+
+        // ----- wake word training -----
+        root.addView(header("Wake word"))
+        root.addView(text("If JARVIS doesn't react when you say \"Hey Jarvis\", train it here: tap the button and say \"Hey Jarvis\" 3 times, pausing after each.", 14f, mut))
+        val trained = SkillStore.trainedWake(this)
+        if (trained.isEmpty()) {
+            root.addView(text("Not trained yet — using the default \"Jarvis\".", 14f, ink))
+        }
+        for (w in trained) {
+            root.addView(itemRow("Wakes on: \"$w\"") { SkillStore.removeWake(this, w); render() }, full(6))
+        }
+        val wakeLabel = if (recording && wakeMode) "Stop" else "Train \"Hey Jarvis\" (say it 3 times)"
+        root.addView(button(wakeLabel) { if (recording) { stopRecording(); render() } else startWakeTraining() }, full(8))
+        if (recording && wakeMode) {
+            root.addView(text("Listening… say \"Hey Jarvis\" now (${recordCount + 1} of 3)", 15f, cyan, true))
+        }
+
+        root.addView(header("Skills"))
+        root.addView(button("+  New skill") { editing = Skill.blank(); render() }, full(8))
 
         val unknown = SkillStore.unknown(this)
         root.addView(header("Things I didn't understand"))
@@ -240,6 +259,8 @@ class TeachActivity : Activity() {
         nameInput?.let { s.name = it.text.toString() }
         recordCount = 0
         recording = true
+        wakeMode = false
+        TrainingBus.raw = false
         TrainingBus.capture = { heard ->
             val h = heard.trim().lowercase(Locale.US)
             if (h.isNotEmpty() && h !in s.triggers) s.triggers.add(h)
@@ -259,8 +280,37 @@ class TeachActivity : Activity() {
         render()
     }
 
+    private fun startWakeTraining() {
+        if (!JarvisService.running) {
+            toast("Start JARVIS first — tap the circle on the main screen.")
+            return
+        }
+        recordCount = 0
+        recording = true
+        wakeMode = true
+        TrainingBus.raw = true
+        TrainingBus.capture = { heard ->
+            SkillStore.addWake(this, heard)
+            recordCount++
+            toast("Heard: \"$heard\"")
+            if (recordCount >= 3) {
+                stopRecording()
+                toast("Wake word trained to your voice.")
+            } else {
+                main.removeCallbacks(recordTimeout)
+                main.postDelayed(recordTimeout, 30000)
+            }
+            render()
+        }
+        main.removeCallbacks(recordTimeout)
+        main.postDelayed(recordTimeout, 30000)
+        render()
+    }
+
     private fun stopRecording() {
         recording = false
+        wakeMode = false
+        TrainingBus.raw = false
         TrainingBus.capture = null
         main.removeCallbacks(recordTimeout)
     }

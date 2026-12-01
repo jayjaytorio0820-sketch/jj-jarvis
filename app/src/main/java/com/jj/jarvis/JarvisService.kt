@@ -55,6 +55,9 @@ class JarvisService : Service(), RecognitionListener {
         }
     }
 
+    // Safety net: never leave the mic paused if the TTS engine forgets to say it finished.
+    private val unpause = Runnable { speech?.setPause(false) }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
@@ -63,7 +66,13 @@ class JarvisService : Service(), RecognitionListener {
         createChannel()
         startFg("Starting up…")
 
-        speaker = Speaker(this) { speaking -> main.post { speech?.setPause(speaking) } }
+        speaker = Speaker(this) { speaking ->
+            main.post {
+                speech?.setPause(speaking)
+                main.removeCallbacks(unpause)
+                if (speaking) main.postDelayed(unpause, 8000)
+            }
+        }
         processor = CommandProcessor(
             this,
             { speaker.say(it) },
@@ -128,7 +137,7 @@ class JarvisService : Service(), RecognitionListener {
     override fun onPartialResult(hypothesis: String?) {
         val p = text(hypothesis, "partial")
         if (TrainingBus.capture != null) return
-        if (!awaiting && !beeped && WAKE.containsMatchIn(p)) {
+        if (!awaiting && !beeped && p.isNotBlank() && SkillStore.afterWake(this, p) != null) {
             beeped = true
             beep()
         }
@@ -146,6 +155,10 @@ class JarvisService : Service(), RecognitionListener {
         // Teach mode: send what was heard to the Teach screen instead of running it.
         val capture = TrainingBus.capture
         if (capture != null) {
+            if (TrainingBus.raw) {
+                main.post { capture(t) }
+                return
+            }
             val heard = WAKE.replace(t, " ").replace(Regex("\\bhey\\b"), " ").replace(Regex("\\s+"), " ").trim()
             main.post { capture(heard.ifBlank { t }) }
             return
@@ -157,8 +170,12 @@ class JarvisService : Service(), RecognitionListener {
             run(t)
             return
         }
-        val hit = WAKE.find(t) ?: return
-        val rest = t.substring(hit.range.last + 1).trim()
+        val rest = SkillStore.afterWake(this, t)
+        if (rest == null) {
+            JarvisLog.add("Heard: \"$t\"")
+            return
+        }
+        JarvisLog.add("Heard: \"$t\" → wake word ✓")
         if (rest.isNotBlank() && rest != "please") {
             run(rest)
         } else {

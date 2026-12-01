@@ -209,7 +209,7 @@ class MainActivity : Activity() {
             setColor(if (on) cyan else card)
             setStroke(6.dp(), if (on) Color.parseColor("#8FEAFF") else cyan)
         }
-        status.text = if (on) "Say \"Hey Jarvis\" — tap the circle to stop." else "JARVIS is offline."
+        status.text = if (on) "Say \"Hey Jarvis\" — tap the circle to stop.\nEverything it hears shows in Activity below." else "JARVIS is offline."
 
         val pm = getSystemService(PowerManager::class.java)
         data class Step(val label: String, val desc: String, val done: Boolean?, val fix: () -> Unit)
