@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">JARVIS</string>
+    <string name="acc_label">JARVIS control</string>
+    <string name="acc_desc">Lets JARVIS go home, go back, open recent apps, lock the screen, take screenshots, scroll, and open apps for you when you give a voice command.</string>
+</resources>
