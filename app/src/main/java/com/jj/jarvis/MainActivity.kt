@@ -72,6 +72,11 @@ class MainActivity : Activity() {
         })
         status = text("", 15f, mut, false).apply { gravity = Gravity.CENTER }
         root.addView(status)
+        root.addView(button("Teach JARVIS — train your own commands") {
+            startActivity(Intent(this, TeachActivity::class.java))
+        }, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = 16.dp() })
 
         // typed commands
         root.addView(header("Type a command"))
@@ -109,7 +114,8 @@ class MainActivity : Activity() {
                 "\"Hey Jarvis, take a screenshot\" · \"scroll down\"\n" +
                 "\"Hey Jarvis, next song\" · \"pause\" · \"flashlight on\"\n" +
                 "\"Hey Jarvis, what time is it\" · \"battery\"\n" +
-                "\"Hey Jarvis, open Wi-Fi settings\" · \"stop listening\"",
+                "\"Hey Jarvis, open Wi-Fi settings\" · \"stop listening\"\n" +
+                "+ anything you teach it in Teach JARVIS",
             15f, ink, false
         ).apply { setLineSpacing(0f, 1.35f) })
 

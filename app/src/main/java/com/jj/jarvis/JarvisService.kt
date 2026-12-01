@@ -127,6 +127,7 @@ class JarvisService : Service(), RecognitionListener {
 
     override fun onPartialResult(hypothesis: String?) {
         val p = text(hypothesis, "partial")
+        if (TrainingBus.capture != null) return
         if (!awaiting && !beeped && WAKE.containsMatchIn(p)) {
             beeped = true
             beep()
@@ -141,6 +142,14 @@ class JarvisService : Service(), RecognitionListener {
         val alreadyBeeped = beeped
         beeped = false
         if (t.isBlank()) return
+
+        // Teach mode: send what was heard to the Teach screen instead of running it.
+        val capture = TrainingBus.capture
+        if (capture != null) {
+            val heard = WAKE.replace(t, " ").replace(Regex("\\bhey\\b"), " ").replace(Regex("\\s+"), " ").trim()
+            main.post { capture(heard.ifBlank { t }) }
+            return
+        }
 
         if (awaiting) {
             awaiting = false

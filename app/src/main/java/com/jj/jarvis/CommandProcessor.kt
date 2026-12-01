@@ -9,6 +9,8 @@ import android.media.AudioManager
 import android.net.Uri
 import android.os.BatteryManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.provider.AlarmClock
 import android.provider.Settings
 import android.view.KeyEvent
@@ -87,7 +89,12 @@ class CommandProcessor(
         if (t.isBlank()) return false
         JarvisLog.add("You: $t")
         return try {
-            route(t)
+            val skill = SkillStore.match(ctx, t)
+            if (skill != null) {
+                JarvisLog.add("Skill: ${skill.name.ifBlank { skill.triggers.firstOrNull() ?: "custom" }}")
+                runSteps(skill.steps)
+                true
+            } else route(t)
         } catch (e: Exception) {
             speak("Something went wrong with that command.")
             JarvisLog.add("Error: ${e.javaClass.simpleName} ${e.message ?: ""}")
@@ -158,7 +165,53 @@ class CommandProcessor(
             openApp(name)
         }
         has(t, "search for", "google", "look up", "search") -> webSearch(t)
-        else -> { speak("Sorry, I don't know that command yet."); false }
+        else -> {
+            SkillStore.addUnknown(ctx, t)
+            speak("I don't know that yet. You can teach me in Teach JARVIS.")
+            false
+        }
+    }
+
+    // ---------- taught skills ----------
+
+    private val handler = Handler(Looper.getMainLooper())
+
+    /** Runs a taught skill's steps in order, spaced out so apps have time to open. */
+    fun runSteps(steps: List<String>) {
+        var delay = 0L
+        for (step in steps) {
+            val kind = step.substringBefore(":")
+            val value = step.substringAfter(":", "")
+            if (kind == "wait") {
+                delay += ((value.toDoubleOrNull() ?: 1.0) * 1000).toLong()
+                continue
+            }
+            handler.postDelayed({ runStep(kind, value) }, delay)
+            delay += if (kind == "say") 1800L else 1300L
+        }
+    }
+
+    private fun runStep(kind: String, value: String) {
+        try {
+            when (kind) {
+                "say" -> speak(value)
+                "url" -> {
+                    val u = if (value.startsWith("http://") || value.startsWith("https://")) value else "https://$value"
+                    launch(Intent(Intent.ACTION_VIEW, Uri.parse(u)))
+                }
+                "app" -> {
+                    val pkg = value.substringBefore("|")
+                    val i = ctx.packageManager.getLaunchIntentForPackage(pkg)
+                    if (i != null) launch(i) else speak("That app isn't installed anymore.")
+                }
+                else -> {
+                    val t = normalize(value)
+                    if (t.isNotBlank()) route(t)
+                }
+            }
+        } catch (e: Exception) {
+            JarvisLog.add("Step failed: ${e.javaClass.simpleName}")
+        }
     }
 
     // ---------- alarms & timers ----------

@@ -28,5 +28,14 @@ Everything runs on the tablet — no internet, no Google services needed (offlin
 
 You can also type commands in the app.
 
+## Teach JARVIS (training)
+Open **Teach JARVIS** in the app to train your own commands:
+- **Phrases** — type them, or tap **Record my voice** and say the phrase 3 times. JARVIS saves exactly how it hears *your* voice, so it gets better at your accent.
+- **Steps** — open an app, say something, open a website, wait, or run any built-in command (volume, timer, go home…). Steps run in order, so you can build routines like "Good morning".
+- **Things I didn't understand** — every command JARVIS missed lands here. Tap **Teach this** to turn it into a skill.
+- **Backup** — copy all skills to the clipboard and restore them later.
+
+Taught skills are checked before the built-in commands.
+
 ## Build
 Every push to `main` builds the APK with GitHub Actions and publishes it as a Release.
